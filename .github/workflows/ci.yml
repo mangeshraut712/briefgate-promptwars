@@ -1,0 +1,39 @@
+name: BriefGate CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Run Node built-in test suite
+        run: node --test tests/node/*.test.mjs
+
+      - name: Run Python unittest suite
+        run: python3 -m unittest discover -s tests/python -v
+
+      - name: Verify repository size stays strictly below 10 MB
+        run: |
+          total_bytes=$(git ls-files -z | xargs -0 stat -c '%s' | awk '{s+=$1} END {print s+0}')
+          echo "Tracked bytes: $total_bytes"
+          test "$total_bytes" -lt 10000000

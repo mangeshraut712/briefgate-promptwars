@@ -1,0 +1,292 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>BriefGate — Local-First Submission Readiness Workbench</title>
+    <link rel="stylesheet" href="./styles/main.css" />
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="container header-inner">
+        <div class="brand-block">
+          <p class="eyebrow">Local-First Pre-Submission Workbench</p>
+          <h1>BriefGate</h1>
+          <p class="subtitle">
+            Verify explicit-offset deadlines, source evidence, local artifact bounds,
+            and SHA-256 digests in browser memory before opening an organizer form.
+          </p>
+        </div>
+        <div class="trust-pills" aria-label="Runtime guarantees">
+          <span class="pill">No network calls</span>
+          <span class="pill">No file uploads</span>
+          <span class="pill">No AI runtime keys</span>
+        </div>
+      </div>
+    </header>
+
+    <main class="container">
+      <!-- Synthetic Demo Walkthrough Bar -->
+      <section class="panel demo-panel" aria-labelledby="demo-heading">
+        <div class="panel-head">
+          <div>
+            <span class="badge badge-demo">SYNTHETIC DEMO</span>
+            <h2 id="demo-heading">Synthetic Walkthrough Scenarios</h2>
+            <p class="muted" id="demo-description">
+              Inspect fictional scenarios demonstrating passed registration deadlines,
+              missing or invalid decks, and corrected submission-ready artifacts.
+            </p>
+          </div>
+          <button type="button" class="btn btn-secondary" id="btn-reset-blank">
+            Reset Blank Workbench
+          </button>
+        </div>
+        <div class="demo-actions" id="demo-buttons" role="group" aria-label="Synthetic demo steps"></div>
+      </section>
+
+      <div class="workbench-grid">
+        <!-- Left Column: Inputs & Local Artifacts -->
+        <div class="workbench-inputs">
+          <!-- Section 1: Event, Stage & Deadline -->
+          <section class="panel" aria-labelledby="sec-deadline-heading">
+            <div class="panel-head">
+              <div>
+                <p class="step-tag">01 · User-Entered Schedule</p>
+                <h2 id="sec-deadline-heading">Event, Stage &amp; Explicit Deadline</h2>
+              </div>
+            </div>
+
+            <div class="field-grid">
+              <div class="field field-full">
+                <label for="input-event-name">Event name</label>
+                <input
+                  id="input-event-name"
+                  type="text"
+                  placeholder="e.g. Example Hackathon 2026"
+                  autocomplete="off"
+                />
+              </div>
+
+              <div class="field">
+                <label for="input-stage">Stage</label>
+                <select id="input-stage">
+                  <option value="registration">Registration (never submission readiness)</option>
+                  <option value="submission">Submission (deliverable cutoff)</option>
+                  <option value="rsvp">RSVP (attendance only)</option>
+                  <option value="demo">Demo (presentation slot)</option>
+                </select>
+                <p class="field-hint" id="stage-hint"></p>
+              </div>
+
+              <div class="field">
+                <label for="input-deadline">
+                  Deadline (ISO8601 with explicit UTC offset)
+                </label>
+                <input
+                  id="input-deadline"
+                  type="text"
+                  class="mono"
+                  placeholder="2026-12-08T18:30:00+05:30"
+                  autocomplete="off"
+                />
+                <p class="field-hint">
+                  Requires <code>Z</code> or <code>±HH:MM</code>. Timezone-free dates are rejected.
+                </p>
+              </div>
+
+              <div class="field field-full">
+                <label for="input-now-override">
+                  Evaluation time override (optional ISO8601 with offset; blank = live clock)
+                </label>
+                <div class="inline-control">
+                  <input
+                    id="input-now-override"
+                    type="text"
+                    class="mono"
+                    placeholder="Leave blank to compare against current clock"
+                    autocomplete="off"
+                  />
+                  <button type="button" class="btn btn-secondary btn-sm" id="btn-use-live-clock">
+                    Use Live Clock
+                  </button>
+                </div>
+                <p class="field-hint" id="clock-mode-status"></p>
+                <p class="field-hint" id="deadline-live-readout"></p>
+              </div>
+            </div>
+          </section>
+
+          <!-- Section 2: Source Evidence -->
+          <section class="panel" aria-labelledby="sec-evidence-heading">
+            <div class="panel-head">
+              <div>
+                <p class="step-tag">02 · Source Evidence (User-Recorded, Not Fetched)</p>
+                <h2 id="sec-evidence-heading">Deadline Source URL &amp; Quote</h2>
+              </div>
+            </div>
+            <p class="callout callout-note">
+              BriefGate separates user-entered deadline facts from the organizer source evidence
+              you record below. External pages are never fetched or verified automatically.
+            </p>
+            <div class="field-grid">
+              <div class="field field-full">
+                <label for="input-source-url">Organizer source HTTPS URL</label>
+                <input
+                  id="input-source-url"
+                  type="url"
+                  class="mono"
+                  placeholder="https://events.example.org/rules"
+                  autocomplete="off"
+                />
+              </div>
+              <div class="field field-full">
+                <label for="input-source-quote">Verbatim deadline quote from source</label>
+                <textarea
+                  id="input-source-quote"
+                  rows="3"
+                  placeholder="Paste the exact announcement text stating the stage and cutoff."
+                ></textarea>
+              </div>
+            </div>
+          </section>
+
+          <!-- Section 3: Public Links -->
+          <section class="panel" aria-labelledby="sec-links-heading">
+            <div class="panel-head">
+              <div>
+                <p class="step-tag">03 · Public Links (Syntax Checked Locally Only)</p>
+                <h2 id="sec-links-heading">Repository &amp; Demo HTTPS URLs</h2>
+              </div>
+            </div>
+            <p class="callout callout-warn">
+              <strong>Important limitation:</strong> URL syntax is checked locally only.
+              Reachability (HTTP 200), repository visibility, and organizer acceptance are
+              <strong>NOT verified</strong>.
+            </p>
+            <div class="field-grid">
+              <div class="field field-full">
+                <label for="input-repo-url">Public repository HTTPS URL (required)</label>
+                <input
+                  id="input-repo-url"
+                  type="url"
+                  class="mono"
+                  placeholder="https://github.com/example-team/project"
+                  autocomplete="off"
+                />
+                <p class="field-hint" id="repo-url-status"></p>
+              </div>
+              <div class="field field-full">
+                <label for="input-demo-url">Public demo HTTPS URL (optional)</label>
+                <input
+                  id="input-demo-url"
+                  type="url"
+                  class="mono"
+                  placeholder="https://demo.example.org/project"
+                  autocomplete="off"
+                />
+                <p class="field-hint" id="demo-url-status"></p>
+              </div>
+            </div>
+          </section>
+
+          <!-- Section 4: Local Artifacts & Rules -->
+          <section class="panel" aria-labelledby="sec-artifacts-heading">
+            <div class="panel-head">
+              <div>
+                <p class="step-tag">04 · Browser Memory Only</p>
+                <h2 id="sec-artifacts-heading">Required Artifact Rules &amp; Local Files</h2>
+              </div>
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-add-rule">
+                + Add Rule
+              </button>
+            </div>
+
+            <p class="callout callout-note">
+              <strong>Memory &amp; PDF check limits:</strong> Byte limits are enforced before reading
+              file contents, and raw file bytes are never uploaded, persisted, or exported.
+              Checking the <code>%PDF-</code> magic header is a file-type sniff only, not proof
+              of a valid, readable, or safe PDF.
+            </p>
+
+            <div class="rules-list" id="rules-list" aria-label="Configured artifact rules"></div>
+
+            <div class="file-picker-box">
+              <label for="input-files" class="file-drop-label">
+                <span class="file-drop-title">Select local artifact files to inspect</span>
+                <span class="file-drop-sub">
+                  Or drop files here · Computed locally with WebCrypto SHA-256 (aggregate limit 25 MiB)
+                </span>
+              </label>
+              <input id="input-files" type="file" multiple class="sr-only" />
+              <div class="file-toolbar">
+                <button type="button" class="btn btn-secondary btn-sm" id="btn-browse-files">
+                  Choose Files
+                </button>
+                <button type="button" class="btn btn-secondary btn-sm" id="btn-clear-files">
+                  Clear Loaded Files
+                </button>
+              </div>
+            </div>
+
+            <div id="artifacts-output" aria-live="polite"></div>
+          </section>
+        </div>
+
+        <!-- Right Column: Readiness Gate & Manifest Export -->
+        <aside class="workbench-output" aria-label="Readiness evaluation and manifest">
+          <section class="panel status-panel" aria-labelledby="sec-readiness-heading">
+            <div class="panel-head">
+              <div>
+                <p class="step-tag">05 · Readiness Evaluation</p>
+                <h2 id="sec-readiness-heading">Submission Readiness Gate</h2>
+              </div>
+            </div>
+
+            <div class="readiness-banner" id="readiness-banner" role="status" aria-live="polite">
+              <p class="readiness-code mono" id="readiness-code">EVALUATING</p>
+              <p class="readiness-label" id="readiness-label">Evaluating inputs…</p>
+              <p class="readiness-receipt" id="readiness-receipt"></p>
+            </div>
+
+            <div class="fact-grid" id="fact-grid"></div>
+
+            <div class="findings-section" id="findings-container"></div>
+          </section>
+
+          <section class="panel" aria-labelledby="sec-manifest-heading">
+            <div class="panel-head">
+              <div>
+                <p class="step-tag">06 · Review Manifest Export</p>
+                <h2 id="sec-manifest-heading">JSON Manifest (Metadata &amp; Digests Only)</h2>
+              </div>
+            </div>
+            <p class="muted">
+              Contains event metadata, explicit-offset deadline, source evidence, URL checks,
+              artifact names/sizes/SHA-256 digests, and findings. Contains zero file bytes.
+            </p>
+            <div class="manifest-actions">
+              <button type="button" class="btn btn-primary" id="btn-download-manifest">
+                Download Manifest JSON
+              </button>
+              <button type="button" class="btn btn-secondary" id="btn-copy-manifest">
+                Copy JSON
+              </button>
+              <span class="copy-feedback muted" id="copy-feedback" aria-live="polite"></span>
+            </div>
+            <pre class="manifest-pre mono" id="manifest-preview" tabindex="0" aria-label="Exported JSON manifest preview"></pre>
+          </section>
+        </aside>
+      </div>
+    </main>
+
+    <footer class="site-footer container">
+      <p>
+        BriefGate runs 100% locally in your browser. Use
+        <code>python3 tools/verify_manifest.py</code> to independently verify exported manifest
+        digests against local files.
+      </p>
+    </footer>
+
+    <script type="module" src="./src/ui/app.mjs"></script>
+  </body>
+</html>
