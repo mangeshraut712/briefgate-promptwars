@@ -139,6 +139,8 @@ test('evaluateArtifacts rechecks current rule.maxBytes and PDF requirement again
   const tightenedEval = evaluateArtifacts([tighterSizeRule], [record]);
   assert.equal(tightenedEval.ok, false);
   assert.equal(tightenedEval.ruleResults[0].status, 'invalid');
+  assert.equal(tightenedEval.records[0].status, 'invalid');
+  assert.equal(tightenedEval.records[0].code, 'RULE_CHECK_FAILED');
   assert.ok(
     tightenedEval.blockers.some((b) => b.includes('exceeding the') && b.includes('100')),
     `Expected maxBytes blocker, got: ${JSON.stringify(tightenedEval.blockers)}`
@@ -156,4 +158,60 @@ test('evaluateArtifacts rechecks current rule.maxBytes and PDF requirement again
   const pdfCheckEval = evaluateArtifacts([pdfRequiredRule], [nonPdfRecord]);
   assert.equal(pdfCheckEval.ok, false);
   assert.equal(pdfCheckEval.ruleResults[0].status, 'invalid');
+});
+
+test('a file read rejection becomes an invalid inspection record', async () => {
+  const record = await inspectArtifactFile({
+    name: 'notes.md', size: 12,
+    arrayBuffer: async () => { throw new Error('file changed on disk'); },
+  });
+  assert.equal(record.status, 'invalid');
+  assert.equal(record.code, 'UNREADABLE_FILE');
+  assert.equal(record.sha256, null);
+  assert.match(record.errors.join(' '), /could not be read/i);
+});
+
+test('digest failures become invalid records without discarding known file metadata', async () => {
+  const descriptor = Object.getOwnPropertyDescriptor(globalThis, 'crypto');
+  Object.defineProperty(globalThis, 'crypto', { configurable: true, value: { subtle: { digest: async () => { throw new Error('digest unavailable'); } } } });
+  try {
+    const record = await inspectArtifactFile({ name: 'notes.md', size: 3, bytes: encoder.encode('abc') }, { requirePdf: true });
+    assert.equal(record.status, 'invalid');
+    assert.equal(record.code, 'HASH_UNAVAILABLE');
+    assert.equal(record.sha256, null);
+    assert.equal(record.sizeBytes, 3);
+    assert.equal(record.pdfMagicValid, false);
+    assert.match(record.errors.join(' '), /%PDF-/);
+    assert.match(record.errors.join(' '), /SHA-256/);
+  } finally {
+    Object.defineProperty(globalThis, 'crypto', descriptor);
+  }
+});
+
+test('duplicate filenames retain each file’s digest and size in the evaluated records', async () => {
+  const rule = { id: 'r1', expectedName: 'notes.md', maxBytes: 4096, requirePdf: false };
+  const first = await inspectArtifactFile({ name: 'notes.md', size: 3, bytes: encoder.encode('one') }, rule);
+  const second = await inspectArtifactFile({ name: 'notes.md', size: 5, bytes: encoder.encode('other') }, rule);
+  const evaluation = evaluateArtifacts([rule], [first, second]);
+  assert.equal(evaluation.ok, false);
+  assert.match(evaluation.blockers.join(' '), /Duplicate loaded file/);
+  assert.equal(evaluation.records[0].sha256, first.sha256);
+  assert.equal(evaluation.records[1].sha256, second.sha256);
+  assert.equal(evaluation.records[1].sizeBytes, 5);
+});
+
+
+test('a missing WebCrypto API leaves a failed hash record instead of rejecting', async () => {
+  const descriptor = Object.getOwnPropertyDescriptor(globalThis, 'crypto');
+  Object.defineProperty(globalThis, 'crypto', { configurable: true, value: {} });
+  try {
+    const bytes = encoder.encode('%PDF-1.4');
+    const record = await inspectArtifactFile({ name: 'deck.pdf', size: bytes.length, bytes }, { requirePdf: true });
+    assert.equal(record.status, 'invalid');
+    assert.equal(record.code, 'HASH_UNAVAILABLE');
+    assert.equal(record.pdfMagicValid, true);
+    assert.equal(record.errors.length, 1);
+  } finally {
+    Object.defineProperty(globalThis, 'crypto', descriptor);
+  }
 });

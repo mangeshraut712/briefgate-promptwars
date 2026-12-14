@@ -248,25 +248,31 @@ export async function inspectArtifactFile(
     };
   }
 
+  const failedInspection = (code, message) => ({
+    name: preCheck.name,
+    sizeBytes: preCheck.size,
+    sha256: null,
+    ruleId: rule?.id ?? null,
+    requirePdf: Boolean(rule?.requirePdf),
+    pdfMagicValid: null,
+    pdfCheckScope: rule?.requirePdf ? 'header_magic_sniff_only' : null,
+    status: 'invalid',
+    code,
+    errors: [message],
+  });
+
   let rawBytes;
-  if (fileLike.bytes instanceof Uint8Array) {
-    rawBytes = fileLike.bytes;
-  } else if (typeof fileLike.arrayBuffer === 'function') {
-    const buf = await fileLike.arrayBuffer();
-    rawBytes = new Uint8Array(buf);
-  } else {
-    return {
-      name: preCheck.name,
-      sizeBytes: preCheck.size,
-      sha256: null,
-      ruleId: rule?.id ?? null,
-      requirePdf: Boolean(rule?.requirePdf),
-      pdfMagicValid: null,
-      pdfCheckScope: rule?.requirePdf ? 'header_magic_sniff_only' : null,
-      status: 'invalid',
-      code: 'UNREADABLE_FILE',
-      errors: [`File "${preCheck.name}" provides no readable byte source.`],
-    };
+  try {
+    if (fileLike.bytes instanceof Uint8Array) {
+      rawBytes = fileLike.bytes;
+    } else if (typeof fileLike.arrayBuffer === 'function') {
+      const buf = await fileLike.arrayBuffer();
+      rawBytes = new Uint8Array(buf);
+    } else {
+      return failedInspection('UNREADABLE_FILE', `File "${preCheck.name}" provides no readable byte source.`);
+    }
+  } catch {
+    return failedInspection('UNREADABLE_FILE', `File "${preCheck.name}" could not be read. Clear files, then select it again and retry.`);
   }
 
   if (rawBytes.byteLength !== preCheck.size) {
@@ -297,7 +303,13 @@ export async function inspectArtifactFile(
     );
   }
 
-  const sha256 = await sha256Hex(rawBytes);
+  let sha256;
+  try {
+    sha256 = await sha256Hex(rawBytes);
+  } catch {
+    const message = `A SHA-256 digest could not be computed for "${preCheck.name}". Open BriefGate over HTTPS or localhost and retry.`;
+    return { ...failedInspection('HASH_UNAVAILABLE', message), pdfMagicValid, errors: [...errors, message] };
+  }
 
   return {
     name: preCheck.name,
@@ -355,7 +367,7 @@ export function evaluateArtifacts(
   }
 
   const matchedNames = new Set();
-  const evaluatedByName = new Map();
+  const evaluatedByRecord = new Map();
 
   for (const rule of normalizedRules) {
     const matched = byName.get(rule.expectedName) ?? null;
@@ -408,7 +420,7 @@ export function evaluateArtifacts(
               : 'RULE_CHECK_FAILED',
         errors: ruleErrors,
       };
-      evaluatedByName.set(matched.name, evaluatedRecord);
+      evaluatedByRecord.set(matched, evaluatedRecord);
 
       if (ruleErrors.length > 0) {
         blockers.push(...ruleErrors);
@@ -447,7 +459,7 @@ export function evaluateArtifacts(
   }
 
   const evaluatedRecords = records.map(
-    (rec) => evaluatedByName.get(rec.name) ?? rec
+    (rec) => evaluatedByRecord.get(rec) ?? rec
   );
 
   const extraFiles = [];

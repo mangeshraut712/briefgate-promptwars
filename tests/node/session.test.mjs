@@ -331,3 +331,23 @@ test('deferred replacement inspection clears old records, blocks READY/export wh
   assert.equal(staleAfterClear.stale, true);
   assert.equal(session.state.inspectionPending, false);
 });
+
+test('one unreadable file keeps the other inspection results and clears pending readiness', async () => {
+  const session = createBriefGateSession({ nowProvider: () => new Date('2026-12-07T08:30:00Z') });
+  makeReadyState(session);
+  const notes = createSyntheticNotesBytes();
+  const result = await session.inspectFiles([
+    { name: 'architecture-notes.md', size: notes.byteLength, bytes: notes },
+    { name: 'pitch-deck.pdf', size: 16, arrayBuffer: async () => { throw new Error('file changed'); } },
+  ]);
+  assert.equal(result.stale, false);
+  assert.equal(session.state.inspectionPending, false);
+  assert.equal(result.records.length, 2);
+  assert.equal(result.records[0].status, 'valid');
+  assert.equal(result.records[1].code, 'UNREADABLE_FILE');
+  const evaluated = await session.evaluateNow();
+  assert.equal(evaluated.pending, false);
+  assert.equal(evaluated.manifest.readiness.code, READINESS_CODES.BLOCKED);
+  assert.match(evaluated.manifest.readiness.blockers.join(' '), /could not be read/i);
+  assert.doesNotMatch(evaluated.manifest.readiness.blockers.join(' '), /inspection is in progress/i);
+});

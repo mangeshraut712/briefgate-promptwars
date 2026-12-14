@@ -185,7 +185,7 @@ function renderArtifactsOutput(artifactsEval) {
 
     const digestText = rec.sha256
       ? `SHA-256: ${rec.sha256}`
-      : 'SHA-256: not computed (rejected before read)';
+      : 'SHA-256: not computed';
     card.appendChild(createElement('p', 'artifact-meta mono', digestText));
 
     if (rec.requirePdf) {
