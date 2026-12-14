@@ -351,3 +351,81 @@ test('one unreadable file keeps the other inspection results and clears pending 
   assert.match(evaluated.manifest.readiness.blockers.join(' '), /could not be read/i);
   assert.doesNotMatch(evaluated.manifest.readiness.blockers.join(' '), /inspection is in progress/i);
 });
+
+test('leaving a synthetic demo restores the live deadline check', async () => {
+  const session = createBriefGateSession({ nowProvider: () => new Date('2026-12-14T08:30:00Z') });
+  makeReadyState(session);
+  session.applyPatch({ activeDemoId: 'corrected-valid-submission', isSyntheticDemo: true, nowOverrideIso: '2026-12-07T08:30:00Z' });
+  assert.equal((await session.evaluateNow()).manifest.readiness.code, READINESS_CODES.READY_FOR_HUMAN_REVIEW);
+  session.applyPatch({ eventName: 'Custom event' });
+  session.exitSyntheticDemo();
+  const result = await session.exportFreshManifest();
+  assert.equal(result.effectiveNow.mode, 'live_clock');
+  assert.equal(result.manifest.deadline.status, 'passed');
+  assert.equal(result.manifest.readiness.code, READINESS_CODES.BLOCKED);
+  assert.equal(session.state.nowOverrideIso, '');
+});
+
+test('an explicitly edited clock survives leaving the demo and is disclosed on export', async () => {
+  const session = createBriefGateSession({ nowProvider: () => new Date('2026-12-14T08:30:00Z') });
+  makeReadyState(session);
+  session.applyPatch({ activeDemoId: 'demo', isSyntheticDemo: true, nowOverrideIso: '2026-12-07T08:30:00Z' });
+  session.applyPatch({ nowOverrideIso: '2026-12-07T09:00:00Z' });
+  session.exitSyntheticDemo({ preserveClockOverride: true });
+  const result = await session.exportFreshManifest();
+  assert.equal(result.effectiveNow.mode, 'manual_override');
+  assert.equal(result.manifest.evaluationClock.mode, 'manual_override');
+  assert.equal(result.manifest.evaluationClock.pinnedIso, '2026-12-07T09:00:00Z');
+  assert.equal(result.manifest.evaluationClock.isSyntheticDemo, false);
+  assert.match(result.manifest.readiness.warnings.join(' '), /pinned evaluation time/i);
+  session.exitSyntheticDemo();
+  assert.equal(session.state.nowOverrideIso, '2026-12-07T09:00:00Z');
+});
+
+test('synthetic exports disclose the pinned clock while live exports disclose the live clock', async () => {
+  const session = createBriefGateSession({ nowProvider: () => new Date('2026-12-07T08:30:00Z') });
+  makeReadyState(session);
+  const live = await session.exportFreshManifest();
+  assert.deepEqual(live.manifest.evaluationClock, { mode: 'live_clock', pinnedIso: null, isSyntheticDemo: false });
+  assert.doesNotMatch(live.manifest.readiness.warnings.join(' '), /pinned evaluation time/i);
+  session.applyPatch({ isSyntheticDemo: true, nowOverrideIso: '2026-12-07T09:00:00Z' });
+  const synthetic = await session.exportFreshManifest();
+  assert.equal(synthetic.manifest.evaluationClock.mode, 'synthetic_override');
+  assert.equal(synthetic.manifest.evaluationClock.isSyntheticDemo, true);
+});
+
+test('leaving demo mode preserves an in-flight file inspection', async () => {
+  const session = createBriefGateSession();
+  session.applyPatch({ activeDemoId: 'demo', isSyntheticDemo: true, nowOverrideIso: '2026-12-07T09:00:00Z' });
+  const bytes = createSyntheticValidPdfBytes();
+  let releaseRead;
+  const inspecting = session.inspectFiles([{ name: 'pitch-deck.pdf', size: bytes.length, arrayBuffer: () => new Promise(resolve => { releaseRead = () => resolve(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength)); }) }]);
+  session.exitSyntheticDemo();
+  assert.equal(session.state.inspectionPending, true);
+  releaseRead();
+  const result = await inspecting;
+  assert.equal(result.stale, false);
+  assert.equal(result.records.length, 1);
+  assert.equal(result.records[0].status, 'valid');
+});
+
+
+test('leaving demo mode discards an export evaluated against the old pinned clock', async () => {
+  let release;
+  const session = createBriefGateSession({
+    evaluateFn: async input => {
+      await new Promise(resolve => { release = resolve; });
+      const { evaluateReadiness } = await import('../../src/core/evaluate.mjs');
+      return evaluateReadiness(input);
+    },
+  });
+  makeReadyState(session);
+  session.applyPatch({ activeDemoId: 'demo', isSyntheticDemo: true, nowOverrideIso: '2026-12-07T09:00:00Z' });
+  const exporting = session.exportFreshManifest();
+  session.exitSyntheticDemo();
+  release();
+  const result = await exporting;
+  assert.equal(result.stale, true);
+  assert.equal(result.ok, false);
+  assert.equal(session.state.latestManifest, null);
+});

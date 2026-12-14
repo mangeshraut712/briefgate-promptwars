@@ -352,10 +352,9 @@ function syncInputsFromState() {
   renderDemoButtons();
 }
 
-function clearDemoTag() {
-  if (state.activeDemoId !== null || state.isSyntheticDemo) {
-    state.activeDemoId = null;
-    state.isSyntheticDemo = false;
+function clearDemoTag(options) {
+  if (session.exitSyntheticDemo(options)) {
+    el.nowOverride.value = state.nowOverrideIso;
     el.demoDescription.textContent =
       'Custom local session active. Select any synthetic scenario above to demonstrate edge cases.';
     renderDemoButtons();
@@ -436,7 +435,7 @@ function bindEvents() {
   for (const [inputEl, key] of textBindings) {
     inputEl.addEventListener('input', () => {
       session.applyPatch({ [key]: inputEl.value });
-      clearDemoTag();
+      clearDemoTag({ preserveClockOverride: key === 'nowOverrideIso' });
       void runEvaluation('input');
     });
   }

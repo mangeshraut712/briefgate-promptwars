@@ -50,6 +50,8 @@ python3 -m unittest discover -s tests/python -v
 
 ### 4. Independently Verify an Exported Manifest
 
+Editing any demo field other than the clock restores the live clock. An explicit clock edit keeps a manual override. Session exports record `evaluationClock.mode` as `live_clock`, `manual_override` or `synthetic_override`, with pinned-clock warnings in the findings and manifest. `pinnedIso` retains the clock field as entered; the normalized evaluation instant is `deadline.evaluatedAtUtcIso`. `isSyntheticDemo` records whether demo mode was active at evaluation time; edited demos can still contain synthetic files.
+
 After clicking **Download Manifest JSON** (`briefgate-manifest.json`) in the workbench, verify its SHA-256 digests and byte sizes against your local files:
 
 ```bash

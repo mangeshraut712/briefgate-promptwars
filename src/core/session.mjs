@@ -113,6 +113,18 @@ export function createBriefGateSession({
     Object.assign(state, patch);
   }
 
+  /** Leave demo mode; only an explicit edit of the clock retains its override. */
+  function exitSyntheticDemo({ preserveClockOverride = false } = {}) {
+    if (!state.isSyntheticDemo && state.activeDemoId === null) return false;
+    const clearClock = state.isSyntheticDemo && !preserveClockOverride;
+    // Clock/provenance edits do not change the files being inspected.
+    bumpEvaluationVersion();
+    state.activeDemoId = null;
+    state.isSyntheticDemo = false;
+    if (clearClock) state.nowOverrideIso = '';
+    return true;
+  }
+
   function bumpEvaluationVersion() {
     state.evaluationVersion += 1;
     return state.evaluationVersion;
@@ -211,6 +223,7 @@ export function createBriefGateSession({
     const inspectToken = state.inspectionVersion;
     const wasPending = state.inspectionPending;
     const effectiveNow = getEffectiveNowInput();
+    const isSyntheticDemo = state.isSyntheticDemo;
 
     const snapshot = {
       eventName: state.eventName,
@@ -263,8 +276,21 @@ export function createBriefGateSession({
       evaluation.inspectionPending = false;
     }
 
+    if (effectiveNow.hasOverride) {
+      const warning = `Pinned evaluation time: ${effectiveNow.nowInput}. Use the live clock to check the current deadline.`;
+      evaluation.readiness = {
+        ...evaluation.readiness,
+        warnings: [...evaluation.readiness.warnings, warning],
+      };
+    }
+
     const manifest = buildManifest(evaluation, {
       generatedAtIso: currentNowIso(),
+      clock: {
+        mode: effectiveNow.mode,
+        pinnedIso: effectiveNow.hasOverride ? effectiveNow.nowInput : null,
+        isSyntheticDemo,
+      },
     });
     const manifestJson = serializeManifest(manifest);
 
@@ -351,6 +377,7 @@ export function createBriefGateSession({
     state,
     getEffectiveNowInput,
     applyPatch,
+    exitSyntheticDemo,
     bumpEvaluationVersion,
     bumpInspectionVersion,
     clearFiles,

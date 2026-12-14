@@ -36,9 +36,9 @@ function sanitizeArtifactRecord(record) {
 /**
  * Builds a structured JSON manifest from an `evaluateReadiness` result.
  * @param {Awaited<ReturnType<import('./evaluate.mjs').evaluateReadiness>>} evaluation
- * @param {{ generatedAtIso?: string }} [options]
+ * @param {{ generatedAtIso?: string, clock?: { mode: string, pinnedIso: string | null, isSyntheticDemo: boolean } }} [options]
  */
-export function buildManifest(evaluation, { generatedAtIso } = {}) {
+export function buildManifest(evaluation, { generatedAtIso, clock } = {}) {
   let generatedAt;
   if (generatedAtIso) {
     const parsed = parseExplicitOffsetIso(generatedAtIso);
@@ -53,6 +53,11 @@ export function buildManifest(evaluation, { generatedAtIso } = {}) {
   return {
     schemaVersion: MANIFEST_SCHEMA_VERSION,
     generatedAt,
+    ...(clock ? { evaluationClock: {
+      mode: clock.mode,
+      pinnedIso: clock.pinnedIso ?? null,
+      isSyntheticDemo: Boolean(clock.isSyntheticDemo),
+    } } : {}),
     disclaimer:
       'Local-first pre-submission review manifest. No file bytes are included. ' +
       RECEIPT_NOTICE,
