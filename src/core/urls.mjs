@@ -25,6 +25,11 @@ function isPrivateOrLoopbackHost(hostname) {
     if (a === 172 && b >= 16 && b <= 31) return true;
     if (a === 192 && b === 168) return true;
     if (a === 169 && b === 254) return true;
+    // Carrier-grade NAT (100.64.0.0/10), benchmarking (198.18.0.0/15),
+    // and multicast/reserved/broadcast (224.0.0.0 and above) are not public hosts.
+    if (a === 100 && b >= 64 && b <= 127) return true;
+    if (a === 198 && (b === 18 || b === 19)) return true;
+    if (a >= 224) return true;
   }
   return false;
 }
