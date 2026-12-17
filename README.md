@@ -6,6 +6,12 @@
 
 ---
 
+[Open the submission checker](https://mangeshraut712.github.io/briefgate-promptwars/)
+
+Enter a deadline and leave one required file missing. Review the blocker, attach the file and compare the export.
+
+[Design decisions](DESIGN.md) · [Implementation](src) · [Test cases](tests)
+
 ## Why BriefGate Exists
 
 Small hackathon teams face concrete operational risks right before cutoffs:
