@@ -62,6 +62,7 @@ function renderDemoButtons() {
       scenario.title
     );
     btn.type = 'button';
+    btn.setAttribute('aria-pressed', String(state.activeDemoId === scenario.id));
     btn.addEventListener('click', () => {
       void loadDemoScenario(scenario);
     });
@@ -259,8 +260,13 @@ function renderEvaluationResult(result) {
 
   el.readinessBanner.className = `readiness-banner ${readiness.code}`;
   el.readinessCode.textContent = readiness.code;
+  document.getElementById('jump-report').textContent = ({
+    BLOCKED: 'See blockers',
+    READY_FOR_HUMAN_REVIEW: 'Ready for review',
+    STAGE_READY_NOT_SUBMISSION: 'Review stage',
+  }[readiness.code] || 'View review') + ' ↓';
   el.readinessLabel.textContent = readiness.label;
-  el.readinessReceipt.textContent = `${readiness.receiptNote} (isSubmitted: false)`;
+  el.readinessReceipt.textContent = readiness.receiptNote;
 
   el.factGrid.replaceChildren();
   const facts = [
@@ -356,7 +362,7 @@ function clearDemoTag(options) {
   if (session.exitSyntheticDemo(options)) {
     el.nowOverride.value = state.nowOverrideIso;
     el.demoDescription.textContent =
-      'Custom local session active. Select any synthetic scenario above to demonstrate edge cases.';
+      'Editing your own submission. Choosing an example replaces these inputs.';
     renderDemoButtons();
   }
 }
@@ -393,7 +399,7 @@ async function loadDemoScenario(scenario) {
     { bumpInspection: true }
   );
 
-  el.demoDescription.textContent = `[SYNTHETIC DEMO] ${scenario.description}`;
+  el.demoDescription.textContent = `Fictional example · ${scenario.description}`;
   syncInputsFromState();
 
   const inspectPromise = session.inspectFiles(s.files);
@@ -407,7 +413,7 @@ function resetToBlank() {
   session.reset();
   el.inputFiles.value = '';
   el.demoDescription.textContent =
-    'Inspect fictional scenarios demonstrating passed registration deadlines, missing or invalid decks, and corrected submission-ready artifacts.';
+    'Enter your deadline below or try one of these four fictional cases.';
   syncInputsFromState();
   void runEvaluation('reset');
 }

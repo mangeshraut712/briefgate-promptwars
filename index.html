@@ -9,19 +9,21 @@
   <body>
     <header class="site-header">
       <div class="container header-inner">
-        <div class="brand-block">
-          <p class="eyebrow">Local-First Pre-Submission Workbench</p>
-          <h1>BriefGate</h1>
-          <p class="subtitle">
-            Verify explicit-offset deadlines, source evidence, local artifact bounds,
-            and SHA-256 digests in browser memory before opening an organizer form.
-          </p>
-        </div>
-        <div class="trust-pills" aria-label="Runtime guarantees">
-          <span class="pill">No network calls</span>
-          <span class="pill">No file uploads</span>
-          <span class="pill">No AI runtime keys</span>
-        </div>
+        <h1>
+          <svg width="38" height="36" viewBox="0 0 38 36" aria-hidden="true">
+            <path fill="#c6ee74" d="M1 3h14l5 5h16v23H1z"/>
+            <path fill="#fff" d="M9 11h22v16H9z"/>
+            <path fill="#7692ff" d="M1 32l5-16h32l-5 16z"/>
+            <path stroke="#10244d" fill="none" stroke-width="2.5" d="m15 23 3 3 6-6"/>
+          </svg>
+          BriefGate
+        </h1>
+        <nav aria-label="Workbench">
+          <a href="#schedule">Schedule</a>
+          <a href="#files">Files</a>
+          <a href="#report">Review ↓</a>
+          <a href="#export">Export</a>
+        </nav>
       </div>
     </header>
 
@@ -30,29 +32,31 @@
       <section class="panel demo-panel" aria-labelledby="demo-heading">
         <div class="panel-head">
           <div>
-            <span class="badge badge-demo">SYNTHETIC DEMO</span>
-            <h2 id="demo-heading">Synthetic Walkthrough Scenarios</h2>
+            <h2 id="demo-heading">Check a submission</h2>
             <p class="muted" id="demo-description">
-              Inspect fictional scenarios demonstrating passed registration deadlines,
-              missing or invalid decks, and corrected submission-ready artifacts.
+              Enter your deadline below or try one of these four fictional cases.
             </p>
           </div>
           <button type="button" class="btn btn-secondary" id="btn-reset-blank">
-            Reset Blank Workbench
+            Start over
           </button>
         </div>
         <div class="demo-actions" id="demo-buttons" role="group" aria-label="Synthetic demo steps"></div>
       </section>
 
+      <div class="report-strip">
+        <span>Local checks only · Files stay in this browser</span>
+        <a href="#report" id="jump-report">View review ↓</a>
+      </div>
       <div class="workbench-grid">
         <!-- Left Column: Inputs & Local Artifacts -->
         <div class="workbench-inputs">
           <!-- Section 1: Event, Stage & Deadline -->
-          <section class="panel" aria-labelledby="sec-deadline-heading">
+          <section class="panel" id="schedule" tabindex="-1" aria-labelledby="sec-deadline-heading">
             <div class="panel-head">
               <div>
-                <p class="step-tag">01 · User-Entered Schedule</p>
-                <h2 id="sec-deadline-heading">Event, Stage &amp; Explicit Deadline</h2>
+                <p class="step-tag">01 / Schedule</p>
+                <h2 id="sec-deadline-heading">When is it due?</h2>
               </div>
             </div>
 
@@ -121,7 +125,7 @@
             <div class="panel-head">
               <div>
                 <p class="step-tag">02 · Source Evidence (User-Recorded, Not Fetched)</p>
-                <h2 id="sec-evidence-heading">Deadline Source URL &amp; Quote</h2>
+                <h2 id="sec-evidence-heading">Where is the deadline posted?</h2>
               </div>
             </div>
             <p class="callout callout-note">
@@ -190,11 +194,11 @@
           </section>
 
           <!-- Section 4: Local Artifacts & Rules -->
-          <section class="panel" aria-labelledby="sec-artifacts-heading">
+          <section class="panel" id="files" tabindex="-1" aria-labelledby="sec-artifacts-heading">
             <div class="panel-head">
               <div>
                 <p class="step-tag">04 · Browser Memory Only</p>
-                <h2 id="sec-artifacts-heading">Required Artifact Rules &amp; Local Files</h2>
+                <h2 id="sec-artifacts-heading">Check the required files</h2>
               </div>
               <button type="button" class="btn btn-secondary btn-sm" id="btn-add-rule">
                 + Add Rule
@@ -234,11 +238,11 @@
 
         <!-- Right Column: Readiness Gate & Manifest Export -->
         <aside class="workbench-output" aria-label="Readiness evaluation and manifest">
-          <section class="panel status-panel" aria-labelledby="sec-readiness-heading">
+          <section class="panel status-panel" id="report" tabindex="-1" aria-labelledby="sec-readiness-heading">
             <div class="panel-head">
               <div>
-                <p class="step-tag">05 · Readiness Evaluation</p>
-                <h2 id="sec-readiness-heading">Submission Readiness Gate</h2>
+                <p class="step-tag">05 / Review</p>
+                <h2 id="sec-readiness-heading">Submission status</h2>
               </div>
             </div>
 
@@ -253,11 +257,11 @@
             <div class="findings-section" id="findings-container"></div>
           </section>
 
-          <section class="panel" aria-labelledby="sec-manifest-heading">
+          <section class="panel" id="export" tabindex="-1" aria-labelledby="sec-manifest-heading">
             <div class="panel-head">
               <div>
                 <p class="step-tag">06 · Review Manifest Export</p>
-                <h2 id="sec-manifest-heading">JSON Manifest (Metadata &amp; Digests Only)</h2>
+                <h2 id="sec-manifest-heading">Export the review as JSON</h2>
               </div>
             </div>
             <p class="muted">
