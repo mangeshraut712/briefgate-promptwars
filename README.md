@@ -102,3 +102,5 @@ See [`DESIGN.md`](DESIGN.md) for detailed design decisions.
 ## AI-Assisted Development Disclosure
 
 BriefGate was designed and implemented using **Google Antigravity** AI assistance as the development tool (authoring code, architecture notes, and unit tests in an isolated repository workspace). At runtime, BriefGate is 100% deterministic client-side JavaScript and standard-library Python — it requires **no AI API keys, no LLM calls, no paid services, and no external network access**.
+
+[Repository guide](REPOSITORY_GUIDE.md) · [Contributing](CONTRIBUTING.md) · [Agent instructions](AGENTS.md)
