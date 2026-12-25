@@ -305,6 +305,19 @@ export function compareDeadline(deadlineIso, nowInput) {
     };
   }
 
+  const evaluatedAt = new Date(nowMs);
+  if (!Number.isFinite(nowMs) || Number.isNaN(evaluatedAt.getTime())) {
+    return {
+      ok: false,
+      status: 'invalid_now',
+      code: 'INVALID_NOW',
+      error: 'Evaluation time is outside the valid JavaScript Date range.',
+      parsedDeadline,
+      evaluatedAtUtcIso: null,
+      deltaMs: null,
+    };
+  }
+
   const deltaMs = parsedDeadline.utcMs - nowMs;
   const isOpen = deltaMs > 0;
   const isClosed = deltaMs <= 0;
@@ -328,7 +341,7 @@ export function compareDeadline(deadlineIso, nowInput) {
     isClosed,
     summary,
     parsedDeadline,
-    evaluatedAtUtcIso: new Date(nowMs).toISOString(),
+    evaluatedAtUtcIso: evaluatedAt.toISOString(),
     evaluatedAtMs: nowMs,
     nowSource,
     deltaMs,
@@ -348,13 +361,12 @@ export function resolveStage(stageId) {
     };
   }
   const normalized = stageId.trim().toLowerCase();
-  const stage = STAGES[normalized];
-  if (!stage) {
+  if (!Object.hasOwn(STAGES, normalized)) {
     return {
       ok: false,
       error: `Unknown stage "${stageId}". Expected one of: ${STAGE_IDS.join(', ')}.`,
       stage: null,
     };
   }
-  return { ok: true, stage };
+  return { ok: true, stage: STAGES[normalized] };
 }

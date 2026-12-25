@@ -70,6 +70,35 @@ test('compareDeadline reports invalid evaluation times without a delta', () => {
   assert.match(compareDeadline(DEADLINE, 'bad').error, /^Evaluation time invalid: /);
 });
 
+test('compareDeadline rejects finite now values outside the JavaScript Date range', () => {
+  const maxDateMs = 8.64e15;
+  for (const now of [1e20, -1e20, maxDateMs + 1, -maxDateMs - 1]) {
+    const result = compareDeadline(DEADLINE, now);
+    assert.equal(result.ok, false);
+    assert.equal(result.status, 'invalid_now');
+    assert.equal(result.code, 'INVALID_NOW');
+    assert.equal(result.deltaMs, null);
+    assert.equal(result.evaluatedAtUtcIso, null);
+    assert.equal(result.parsedDeadline.utcMs, DEADLINE_MS);
+  }
+
+  const atMax = compareDeadline(DEADLINE, maxDateMs);
+  assert.equal(atMax.ok, true);
+  assert.equal(atMax.status, 'passed');
+  assert.equal(atMax.nowSource, 'injected_epoch_ms');
+  assert.equal(atMax.evaluatedAtUtcIso, new Date(maxDateMs).toISOString());
+
+  const atMin = compareDeadline(DEADLINE, -maxDateMs);
+  assert.equal(atMin.ok, true);
+  assert.equal(atMin.status, 'open');
+  assert.equal(atMin.evaluatedAtUtcIso, new Date(-maxDateMs).toISOString());
+
+  const nearbyValid = compareDeadline(DEADLINE, DEADLINE_MS - 1);
+  assert.equal(nearbyValid.ok, true);
+  assert.equal(nearbyValid.status, 'open');
+  assert.equal(nearbyValid.deltaMs, 1);
+});
+
 test('compareDeadline reports an invalid deadline before looking at now', () => {
   const result = compareDeadline('2026-02-30T00:00:00Z', Number.NaN);
   assert.equal(result.status, 'invalid_deadline');

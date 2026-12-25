@@ -110,6 +110,24 @@ test('resolveStage enforces allowed stages and submission readiness capability',
   assert.equal(resolveStage('finals').ok, false);
 });
 
+test('resolveStage rejects inherited prototype keys and still accepts nearby valid stages', () => {
+  for (const stageId of ['constructor', '__proto__', 'toString', 'CONSTRUCTOR', '  __proto__  ']) {
+    const result = resolveStage(stageId);
+    assert.equal(result.ok, false);
+    assert.equal(result.stage, null);
+    assert.match(result.error, /^Unknown stage /);
+  }
+
+  const registration = resolveStage('  Registration  ');
+  assert.equal(registration.ok, true);
+  assert.equal(registration.stage.id, 'registration');
+
+  const submission = resolveStage('SUBMISSION');
+  assert.equal(submission.ok, true);
+  assert.equal(submission.stage.id, 'submission');
+  assert.equal(submission.stage.grantsSubmissionReadiness, true);
+});
+
 test('parseExplicitOffsetIso preserves Gregorian years 0000-0099 without 1900-1999 remapping', () => {
   const y99Utc = parseExplicitOffsetIso('0099-06-15T12:00:00Z');
   assert.equal(y99Utc.ok, true);
