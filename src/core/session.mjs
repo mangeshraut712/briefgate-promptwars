@@ -18,6 +18,7 @@ import {
   evaluateReadiness,
 } from './evaluate.mjs';
 import { buildManifest, serializeManifest } from './manifest.mjs';
+import { compareDeadline } from './time.mjs';
 
 export function createDefaultRules() {
   return [
@@ -97,6 +98,13 @@ export function createBriefGateSession({
     if (typeof raw === 'number') return new Date(raw).toISOString();
     if (typeof raw === 'string') return raw;
     return new Date().toISOString();
+  }
+
+  function liveCutoffChanged(evaluation, effectiveNow, nowIso) {
+    const { deadline } = evaluation;
+    if (effectiveNow.hasOverride || !deadline.ok) return false;
+    const current = compareDeadline(deadline.parsedDeadline.raw, nowIso ?? currentNowIso());
+    return !current.ok || current.isOpen !== deadline.isOpen;
   }
 
   function applyPatch(patch = {}, { bumpInspection = false } = {}) {
@@ -219,8 +227,8 @@ export function createBriefGateSession({
   }
 
   async function evaluateNow({ trigger = 'input' } = {}) {
-    // A newer clock check can cross the cutoff even when no inputs changed.
-    const evalToken = bumpEvaluationVersion();
+    const evalToken = state.evaluationVersion;
+    const previous = state.latestEvaluation;
     const inspectToken = state.inspectionVersion;
     const wasPending = state.inspectionPending;
     const effectiveNow = getEffectiveNowInput();
@@ -241,10 +249,17 @@ export function createBriefGateSession({
     };
 
     const evaluation = await evaluateFn(snapshot);
+    const generatedAtIso = currentNowIso();
 
+    // A refresh at the same instant does not supersede an in-flight export.
+    const newerCheck =
+      previous !== state.latestEvaluation &&
+      state.latestEvaluation?.deadline.evaluatedAtMs > evaluation.deadline.evaluatedAtMs;
     if (
       evalToken !== state.evaluationVersion ||
-      inspectToken !== state.inspectionVersion
+      inspectToken !== state.inspectionVersion ||
+      newerCheck ||
+      liveCutoffChanged(evaluation, effectiveNow, generatedAtIso)
     ) {
       return {
         stale: true,
@@ -286,7 +301,7 @@ export function createBriefGateSession({
     }
 
     const manifest = buildManifest(evaluation, {
-      generatedAtIso: currentNowIso(),
+      generatedAtIso,
       clock: {
         mode: effectiveNow.mode,
         pinnedIso: effectiveNow.hasOverride ? effectiveNow.nowInput : null,
@@ -346,10 +361,18 @@ export function createBriefGateSession({
       };
     }
 
-    const pendingEvaluation = evaluateNow({ trigger: 'export' });
     const exportVersion = state.evaluationVersion;
-    const result = await pendingEvaluation;
-    const stale = result.stale || exportVersion !== state.evaluationVersion;
+    const result = await evaluateNow({ trigger: 'export' });
+    const stale =
+      result.stale ||
+      exportVersion !== state.evaluationVersion ||
+      liveCutoffChanged(result.evaluation, result.effectiveNow);
+    if (stale && result.manifest && state.latestManifest === result.manifest) {
+      // Discard only this export's cached preview, never a newer clock check.
+      state.latestEvaluation = null;
+      state.latestManifest = null;
+      state.latestManifestJson = '';
+    }
     if (stale || state.inspectionPending || result.pending) {
       return {
         ok: false,
@@ -358,7 +381,7 @@ export function createBriefGateSession({
         reason:
           state.inspectionPending || result.pending
             ? 'Artifact inspection is still in progress; wait for local file inspection to finish before exporting.'
-            : 'Inputs changed or a newer check started during export. Please export again.',
+            : 'Inputs or the deadline check changed during export. Please export again.',
         evaluation: null,
         manifest: null,
         manifestJson: null,
