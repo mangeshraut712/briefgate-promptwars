@@ -84,7 +84,7 @@ test('exportFreshManifest re-evaluates live clock and catches deadline crossing 
   assert.equal(refreshed.evaluation.readiness.code, READINESS_CODES.BLOCKED);
 });
 
-test('a delayed pre-cutoff export cannot overwrite a newer closed clock check', async () => {
+async function assertClosedPreviewPreserved(tickTime, expectedStatus) {
   let clock = '2026-12-08T12:59:59Z';
   let release;
   const session = createBriefGateSession({
@@ -100,9 +100,9 @@ test('a delayed pre-cutoff export cannot overwrite a newer closed clock check', 
   makeReadyState(session);
 
   const earlyExport = session.exportFreshManifest();
-  clock = '2026-12-08T13:00:00Z';
+  clock = tickTime;
   const tick = await session.refreshLiveClock();
-  assert.equal(tick.evaluation.deadline.status, 'at_boundary');
+  assert.equal(tick.evaluation.deadline.status, expectedStatus);
   release();
 
   const outdated = await earlyExport;
@@ -110,7 +110,17 @@ test('a delayed pre-cutoff export cannot overwrite a newer closed clock check', 
   assert.equal(outdated.ok, false);
   assert.equal(outdated.manifestJson, null);
   assert.equal(session.state.latestManifest, tick.manifest);
+  assert.equal(session.state.latestManifestJson, tick.manifestJson);
+  assert.equal(session.state.latestEvaluation, tick.evaluation);
   assert.equal(session.state.latestEvaluation.readiness.code, READINESS_CODES.BLOCKED);
+}
+
+test('a delayed pre-cutoff export preserves a newer check at the cutoff', async () => {
+  await assertClosedPreviewPreserved('2026-12-08T13:00:00Z', 'at_boundary');
+});
+
+test('a delayed pre-cutoff export preserves a newer check after the cutoff', async () => {
+  await assertClosedPreviewPreserved('2026-12-08T13:00:05Z', 'passed');
 });
 
 test('a live export crossing the cutoff also clears an earlier ready preview', async () => {

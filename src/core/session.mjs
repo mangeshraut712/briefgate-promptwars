@@ -111,7 +111,8 @@ export function createBriefGateSession({
     const cached = state.latestManifest;
     if (!cached) return;
     if (cached !== discardedManifest) {
-      // A different preview is stale only if its own live cutoff has closed.
+      // Only recheck live previews that reported an open deadline. A newer
+      // closed result already reflects the cutoff and must remain visible.
       if (cached.evaluationClock.mode !== 'live_clock' || cached.deadline.status !== 'open') return;
       const current = compareDeadline(cached.deadline.raw, nowIso);
       if (current.ok && current.isOpen) return;
