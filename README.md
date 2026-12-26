@@ -38,7 +38,8 @@ Then open `http://127.0.0.1:3046/` in your browser.
 
 ### 2. Run the Synthetic Demo Walkthrough
 
-In the web UI, click the **`SYNTHETIC DEMO`** step buttons in order:
+Try the four **`SYNTHETIC DEMO`** steps in order. With a keyboard, press Enter or Space to select an example. Focus should stay on the selected button. Press Tab to move to the next example, or to **View review** after the last one.
+
 1. **Passed registration deadline** — shows an expired `registration` cutoff and proves registration checks never claim submission readiness.
 2. **Missing required deck** — shows an open explicit `submission` deadline blocked by a missing `pitch-deck.pdf`.
 3. **Wrong-type & over-limit deck** — rejects a plain-text `.pdf` missing the `%PDF-` magic header and rejects an oversized artifact before reading its bytes into memory.
