@@ -215,3 +215,21 @@ test('a missing WebCrypto API leaves a failed hash record instead of rejecting',
     Object.defineProperty(globalThis, 'crypto', descriptor);
   }
 });
+
+test('disabling a PDF rule rechecks inspected text without hiding other failures', async () => {
+  const rule = { id: 'notes', expectedName: 'notes.md', requirePdf: true, maxBytes: 64 };
+  const bytes = new TextEncoder().encode('Project notes');
+  const record = await inspectArtifactFile({ name: 'notes.md', size: bytes.length, bytes }, rule);
+  assert.equal(record.code, 'INVALID_PDF_MAGIC');
+
+  const textRule = { ...rule, requirePdf: false };
+  const relaxed = evaluateArtifacts([textRule], [record]);
+  assert.deepEqual(relaxed.blockers, []);
+  assert.equal(relaxed.ruleResults[0].record.sha256, record.sha256);
+  assert.equal(relaxed.ruleResults[0].record.status, 'valid');
+  assert.equal(relaxed.ruleResults[0].record.pdfCheckScope, null);
+  assert.equal(record.status, 'invalid');
+  assert.ok(evaluateArtifacts([rule], [record]).blockers.length);
+  assert.ok(evaluateArtifacts([{ ...textRule, maxBytes: 1 }], [record]).blockers.length);
+  assert.ok(evaluateArtifacts([textRule], [{ ...record, sha256: null }]).blockers.length);
+});

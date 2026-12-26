@@ -44,6 +44,8 @@ In the web UI, click the **`SYNTHETIC DEMO`** step buttons in order:
 3. **Wrong-type & over-limit deck** — rejects a plain-text `.pdf` missing the `%PDF-` magic header and rejects an oversized artifact before reading its bytes into memory.
 4. **Corrected artifacts & submission deadline** — loads valid synthetic `%PDF-1.4` and Markdown artifacts, computes WebCrypto SHA-256 digests, and reaches **`Ready for human review`** (never `Submitted`).
 
+If a text file was flagged because **Sniff %PDF-** was enabled, uncheck it for that filename. BriefGate rechecks the inspected file against the current size limit and digest requirement without asking you to reload it.
+
 ### 3. Run All Automated Tests
 
 ```bash
