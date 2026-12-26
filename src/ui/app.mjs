@@ -2,6 +2,7 @@ import { PDF_MAGIC_LIMITATION } from '../core/artifacts.mjs';
 import { getSyntheticDemoScenarios } from '../core/demo.mjs';
 import { createBriefGateSession } from '../core/session.mjs';
 import { STAGES } from '../core/time.mjs';
+import { createExportFeedback } from './export-feedback.mjs';
 
 const DEMO_SCENARIOS = getSyntheticDemoScenarios();
 const LIVE_CLOCK_REFRESH_MS = 1000;
@@ -45,6 +46,8 @@ const el = {
   btnCopyManifest: document.getElementById('btn-copy-manifest'),
   copyFeedback: document.getElementById('copy-feedback'),
 };
+
+const exportFeedback = createExportFeedback(el.copyFeedback);
 
 function createElement(tag, className, text) {
   const node = document.createElement(tag);
@@ -334,6 +337,7 @@ function renderEvaluationResult(result) {
 }
 
 async function runEvaluation(trigger = 'input') {
+  exportFeedback.clear();
   const result = await session.evaluateNow({ trigger });
   renderEvaluationResult(result);
 }
@@ -418,15 +422,6 @@ function resetToBlank() {
   void runEvaluation('reset');
 }
 
-function showExportFeedback(msg) {
-  el.copyFeedback.textContent = msg;
-  setTimeout(() => {
-    if (el.copyFeedback.textContent === msg) {
-      el.copyFeedback.textContent = '';
-    }
-  }, 3000);
-}
-
 function bindEvents() {
   const textBindings = [
     [el.eventName, 'eventName'],
@@ -506,9 +501,10 @@ function bindEvents() {
   });
 
   el.btnDownloadManifest.addEventListener('click', async () => {
+    const announce = exportFeedback.begin();
     const exported = await session.exportFreshManifest();
     if (!exported.ok) {
-      showExportFeedback(exported.reason);
+      announce(exported.reason);
       return;
     }
     renderEvaluationResult(exported);
@@ -524,22 +520,23 @@ function bindEvents() {
     link.click();
     link.remove();
     URL.revokeObjectURL(url);
-    showExportFeedback('Manifest downloaded (re-evaluated with current clock).');
+    announce('Manifest downloaded (re-evaluated with current clock).');
   });
 
   el.btnCopyManifest.addEventListener('click', async () => {
+    const announce = exportFeedback.begin();
     const exported = await session.exportFreshManifest();
     if (!exported.ok) {
-      showExportFeedback(exported.reason);
+      announce(exported.reason);
       return;
     }
     renderEvaluationResult(exported);
 
     try {
       await navigator.clipboard.writeText(exported.manifestJson);
-      showExportFeedback('Fresh manifest copied to clipboard.');
+      announce('Manifest copied to clipboard.');
     } catch {
-      showExportFeedback('Clipboard unavailable; select and copy from preview.');
+      announce('Clipboard unavailable; select and copy from preview.');
     }
   });
 
