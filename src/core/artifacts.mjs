@@ -375,7 +375,11 @@ export function evaluateArtifacts(
       matchedNames.add(rule.expectedName);
       const ruleErrors = [];
 
-      if (matched.status !== 'valid') {
+      // A PDF mismatch still has a complete inspection. Recheck the digest
+      // and size under the current rule when the user disables the sniff.
+      const relaxedPdf = matched.code === 'INVALID_PDF_MAGIC' && !rule.requirePdf;
+      const inspectionFailed = matched.status !== 'valid' && !relaxedPdf;
+      if (inspectionFailed) {
         if (Array.isArray(matched.errors) && matched.errors.length > 0) {
           ruleErrors.push(...matched.errors);
         } else {
@@ -415,7 +419,7 @@ export function evaluateArtifacts(
         code:
           ruleErrors.length === 0
             ? 'VALID'
-            : matched.status !== 'valid'
+            : inspectionFailed
               ? matched.code
               : 'RULE_CHECK_FAILED',
         errors: ruleErrors,
