@@ -18,6 +18,7 @@ import {
   evaluateReadiness,
 } from './evaluate.mjs';
 import { buildManifest, serializeManifest } from './manifest.mjs';
+import { compareDeadline } from './time.mjs';
 
 export function createDefaultRules() {
   return [
@@ -97,6 +98,28 @@ export function createBriefGateSession({
     if (typeof raw === 'number') return new Date(raw).toISOString();
     if (typeof raw === 'string') return raw;
     return new Date().toISOString();
+  }
+
+  function liveCutoffChanged(evaluation, effectiveNow, nowIso) {
+    const { deadline } = evaluation;
+    if (effectiveNow.hasOverride || !deadline.ok) return false;
+    const current = compareDeadline(deadline.parsedDeadline.raw, nowIso);
+    return !current.ok || current.isOpen !== deadline.isOpen;
+  }
+
+  function discardStalePreview(nowIso, discardedManifest = null) {
+    const cached = state.latestManifest;
+    if (!cached) return;
+    if (cached !== discardedManifest) {
+      // Only recheck live previews that reported an open deadline. A newer
+      // closed result already reflects the cutoff and must remain visible.
+      if (cached.evaluationClock.mode !== 'live_clock' || cached.deadline.status !== 'open') return;
+      const current = compareDeadline(cached.deadline.raw, nowIso);
+      if (current.ok && current.isOpen) return;
+    }
+    state.latestEvaluation = null;
+    state.latestManifest = null;
+    state.latestManifestJson = '';
   }
 
   function applyPatch(patch = {}, { bumpInspection = false } = {}) {
@@ -220,6 +243,7 @@ export function createBriefGateSession({
 
   async function evaluateNow({ trigger = 'input' } = {}) {
     const evalToken = state.evaluationVersion;
+    const previous = state.latestEvaluation;
     const inspectToken = state.inspectionVersion;
     const wasPending = state.inspectionPending;
     const effectiveNow = getEffectiveNowInput();
@@ -240,11 +264,19 @@ export function createBriefGateSession({
     };
 
     const evaluation = await evaluateFn(snapshot);
+    const generatedAtIso = currentNowIso();
 
+    // A refresh at the same instant does not supersede an in-flight export.
+    const newerCheck =
+      previous !== state.latestEvaluation &&
+      state.latestEvaluation?.deadline.evaluatedAtMs > evaluation.deadline.evaluatedAtMs;
     if (
       evalToken !== state.evaluationVersion ||
-      inspectToken !== state.inspectionVersion
+      inspectToken !== state.inspectionVersion ||
+      newerCheck ||
+      liveCutoffChanged(evaluation, effectiveNow, generatedAtIso)
     ) {
+      discardStalePreview(generatedAtIso);
       return {
         stale: true,
         pending: state.inspectionPending,
@@ -285,7 +317,7 @@ export function createBriefGateSession({
     }
 
     const manifest = buildManifest(evaluation, {
-      generatedAtIso: currentNowIso(),
+      generatedAtIso,
       clock: {
         mode: effectiveNow.mode,
         pinnedIso: effectiveNow.hasOverride ? effectiveNow.nowInput : null,
@@ -345,16 +377,23 @@ export function createBriefGateSession({
       };
     }
 
+    const exportVersion = state.evaluationVersion;
     const result = await evaluateNow({ trigger: 'export' });
-    if (result.stale || state.inspectionPending || result.pending) {
+    const checkedAtIso = currentNowIso();
+    const stale =
+      result.stale ||
+      exportVersion !== state.evaluationVersion ||
+      liveCutoffChanged(result.evaluation, result.effectiveNow, checkedAtIso);
+    if (stale) discardStalePreview(checkedAtIso, result.manifest);
+    if (stale || state.inspectionPending || result.pending) {
       return {
         ok: false,
         pending: Boolean(state.inspectionPending || result.pending),
-        stale: Boolean(result.stale),
+        stale,
         reason:
           state.inspectionPending || result.pending
             ? 'Artifact inspection is still in progress; wait for local file inspection to finish before exporting.'
-            : 'Inputs or artifacts changed during export re-evaluation; stale manifest discarded.',
+            : 'Inputs or the deadline check changed during export. Please export again.',
         evaluation: null,
         manifest: null,
         manifestJson: null,

@@ -84,6 +84,135 @@ test('exportFreshManifest re-evaluates live clock and catches deadline crossing 
   assert.equal(refreshed.evaluation.readiness.code, READINESS_CODES.BLOCKED);
 });
 
+async function assertClosedPreviewPreserved(tickTime, expectedStatus) {
+  let clock = '2026-12-08T12:59:59Z';
+  let release;
+  const session = createBriefGateSession({
+    nowProvider: () => clock,
+    evaluateFn: async (input) => {
+      if (input.nowIso === '2026-12-08T12:59:59Z') {
+        await new Promise((resolve) => { release = resolve; });
+      }
+      const { evaluateReadiness } = await import('../../src/core/evaluate.mjs');
+      return evaluateReadiness(input);
+    },
+  });
+  makeReadyState(session);
+
+  const earlyExport = session.exportFreshManifest();
+  clock = tickTime;
+  const tick = await session.refreshLiveClock();
+  assert.equal(tick.evaluation.deadline.status, expectedStatus);
+  release();
+
+  const outdated = await earlyExport;
+  assert.equal(outdated.stale, true);
+  assert.equal(outdated.ok, false);
+  assert.equal(outdated.manifestJson, null);
+  assert.equal(session.state.latestManifest, tick.manifest);
+  assert.equal(session.state.latestManifestJson, tick.manifestJson);
+  assert.equal(session.state.latestEvaluation, tick.evaluation);
+  assert.equal(session.state.latestEvaluation.readiness.code, READINESS_CODES.BLOCKED);
+}
+
+test('a delayed pre-cutoff export preserves a newer check at the cutoff', async () => {
+  await assertClosedPreviewPreserved('2026-12-08T13:00:00Z', 'at_boundary');
+});
+
+test('a delayed pre-cutoff export preserves a newer check after the cutoff', async () => {
+  await assertClosedPreviewPreserved('2026-12-08T13:00:05Z', 'passed');
+});
+
+test('a live export crossing the cutoff also clears an earlier ready preview', async () => {
+  let clock = '2026-12-08T12:59:58Z';
+  let release;
+  const session = createBriefGateSession({
+    nowProvider: () => clock,
+    evaluateFn: async (input) => {
+      if (input.nowIso === '2026-12-08T12:59:59Z') {
+        await new Promise((resolve) => { release = resolve; });
+      }
+      const { evaluateReadiness } = await import('../../src/core/evaluate.mjs');
+      return evaluateReadiness(input);
+    },
+  });
+  makeReadyState(session);
+
+  const before = await session.evaluateNow();
+  assert.equal(before.manifest.readiness.readyForHumanReview, true);
+  clock = '2026-12-08T12:59:59Z';
+  const pending = session.exportFreshManifest();
+  clock = '2026-12-08T13:00:00Z';
+  release();
+  const outdated = await pending;
+  assert.equal(outdated.stale, true);
+  assert.equal(outdated.ok, false);
+  assert.equal(outdated.manifestJson, null);
+  assert.equal(session.state.latestEvaluation, null);
+  assert.equal(session.state.latestManifest, null);
+  assert.equal(session.state.latestManifestJson, '');
+});
+
+test('a stale live export preserves a newer pinned preview', async () => {
+  let clock = '2026-12-08T12:59:59Z';
+  let release;
+  const session = createBriefGateSession({
+    nowProvider: () => clock,
+    evaluateFn: async (input) => {
+      if (input.nowIso === '2026-12-08T12:59:59Z') {
+        await new Promise((resolve) => { release = resolve; });
+      }
+      const { evaluateReadiness } = await import('../../src/core/evaluate.mjs');
+      return evaluateReadiness(input);
+    },
+  });
+  makeReadyState(session);
+
+  const pending = session.exportFreshManifest();
+  clock = '2026-12-08T13:00:00Z';
+  session.applyPatch({ nowOverrideIso: '2026-12-08T12:00:00Z' });
+  const pinned = await session.evaluateNow();
+  release();
+  assert.equal((await pending).stale, true);
+  assert.equal(session.state.latestManifest, pinned.manifest);
+  assert.equal(pinned.manifest.evaluationClock.mode, 'manual_override');
+  assert.equal(pinned.manifest.readiness.readyForHumanReview, true);
+});
+
+test('export rechecks the cutoff after the manifest is built', async () => {
+  const session = createBriefGateSession({
+    nowProvider: () => session.state.latestManifest
+      ? '2026-12-08T13:00:00Z'
+      : '2026-12-08T12:59:59Z',
+  });
+  makeReadyState(session);
+  const outdated = await session.exportFreshManifest();
+  assert.equal(outdated.stale, true);
+  assert.equal(outdated.ok, false);
+  assert.equal(outdated.manifestJson, null);
+  assert.equal(session.state.latestManifest, null);
+  assert.equal(session.state.latestManifestJson, '');
+});
+
+test('a tick at the same live instant leaves an in-flight export valid', async () => {
+  let release;
+  const session = createBriefGateSession({
+    nowProvider: () => new Date('2026-12-08T12:59:59Z'),
+    evaluateFn: async (input) => {
+      if (!release) await new Promise((resolve) => { release = resolve; });
+      const { evaluateReadiness } = await import('../../src/core/evaluate.mjs');
+      return evaluateReadiness(input);
+    },
+  });
+  makeReadyState(session);
+  const pending = session.exportFreshManifest();
+  await session.refreshLiveClock();
+  release();
+  const result = await pending;
+  assert.equal(result.ok, true);
+  assert.equal(result.manifest.readiness.readyForHumanReview, true);
+});
+
 test('live-clock refresh and export preserve an explicit synthetic/demo clock override', async () => {
   let liveClock = new Date('2026-12-10T00:00:00.000Z'); // well after deadline
   const session = createBriefGateSession({
