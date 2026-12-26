@@ -56,20 +56,21 @@ function createElement(tag, className, text) {
   return node;
 }
 
+const demoButtons = DEMO_SCENARIOS.map((scenario) => {
+  const button = createElement('button', 'btn btn-demo btn-sm', scenario.title);
+  button.type = 'button';
+  button.addEventListener('click', () => {
+    void loadDemoScenario(scenario);
+  });
+  el.demoButtons.appendChild(button);
+  return { button, id: scenario.id };
+});
+
 function renderDemoButtons() {
-  el.demoButtons.replaceChildren();
-  for (const scenario of DEMO_SCENARIOS) {
-    const btn = createElement(
-      'button',
-      `btn btn-demo btn-sm${state.activeDemoId === scenario.id ? ' active' : ''}`,
-      scenario.title
-    );
-    btn.type = 'button';
-    btn.setAttribute('aria-pressed', String(state.activeDemoId === scenario.id));
-    btn.addEventListener('click', () => {
-      void loadDemoScenario(scenario);
-    });
-    el.demoButtons.appendChild(btn);
+  for (const { button, id } of demoButtons) {
+    const selected = state.activeDemoId === id;
+    button.classList.toggle('active', selected);
+    button.setAttribute('aria-pressed', String(selected));
   }
 }
 
