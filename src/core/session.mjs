@@ -219,7 +219,8 @@ export function createBriefGateSession({
   }
 
   async function evaluateNow({ trigger = 'input' } = {}) {
-    const evalToken = state.evaluationVersion;
+    // A newer clock check can cross the cutoff even when no inputs changed.
+    const evalToken = bumpEvaluationVersion();
     const inspectToken = state.inspectionVersion;
     const wasPending = state.inspectionPending;
     const effectiveNow = getEffectiveNowInput();
@@ -345,16 +346,19 @@ export function createBriefGateSession({
       };
     }
 
-    const result = await evaluateNow({ trigger: 'export' });
-    if (result.stale || state.inspectionPending || result.pending) {
+    const pendingEvaluation = evaluateNow({ trigger: 'export' });
+    const exportVersion = state.evaluationVersion;
+    const result = await pendingEvaluation;
+    const stale = result.stale || exportVersion !== state.evaluationVersion;
+    if (stale || state.inspectionPending || result.pending) {
       return {
         ok: false,
         pending: Boolean(state.inspectionPending || result.pending),
-        stale: Boolean(result.stale),
+        stale,
         reason:
           state.inspectionPending || result.pending
             ? 'Artifact inspection is still in progress; wait for local file inspection to finish before exporting.'
-            : 'Inputs or artifacts changed during export re-evaluation; stale manifest discarded.',
+            : 'Inputs changed or a newer check started during export. Please export again.',
         evaluation: null,
         manifest: null,
         manifestJson: null,

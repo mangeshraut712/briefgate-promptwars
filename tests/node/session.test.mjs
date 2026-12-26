@@ -84,6 +84,51 @@ test('exportFreshManifest re-evaluates live clock and catches deadline crossing 
   assert.equal(refreshed.evaluation.readiness.code, READINESS_CODES.BLOCKED);
 });
 
+test('a delayed pre-cutoff export cannot overwrite a newer closed clock check', async () => {
+  let clock = '2026-12-08T12:59:59Z';
+  let release;
+  const session = createBriefGateSession({
+    nowProvider: () => clock,
+    evaluateFn: async (input) => {
+      if (input.nowIso === '2026-12-08T12:59:59Z') {
+        await new Promise((resolve) => { release = resolve; });
+      }
+      const { evaluateReadiness } = await import('../../src/core/evaluate.mjs');
+      return evaluateReadiness(input);
+    },
+  });
+  makeReadyState(session);
+
+  const earlyExport = session.exportFreshManifest();
+  clock = '2026-12-08T13:00:00Z';
+  const tick = await session.refreshLiveClock();
+  assert.equal(tick.evaluation.deadline.status, 'at_boundary');
+  release();
+
+  const outdated = await earlyExport;
+  assert.equal(outdated.stale, true);
+  assert.equal(outdated.ok, false);
+  assert.equal(outdated.manifestJson, null);
+  assert.equal(session.state.latestManifest, tick.manifest);
+  assert.equal(session.state.latestEvaluation.readiness.code, READINESS_CODES.BLOCKED);
+});
+
+test('export checks for a newer clock tick before handing back the manifest', async () => {
+  let clock = '2026-12-08T12:59:59Z';
+  const session = createBriefGateSession({ nowProvider: () => clock });
+  makeReadyState(session);
+
+  const pending = session.exportFreshManifest();
+  // Let evaluateNow finish, then start another check before export resumes.
+  await Promise.resolve();
+  clock = '2026-12-08T13:00:00Z';
+  const [outdated, tick] = await Promise.all([pending, session.refreshLiveClock()]);
+  assert.equal(outdated.stale, true);
+  assert.equal(outdated.ok, false);
+  assert.equal(outdated.manifestJson, null);
+  assert.equal(tick.manifest.readiness.code, READINESS_CODES.BLOCKED);
+});
+
 test('live-clock refresh and export preserve an explicit synthetic/demo clock override', async () => {
   let liveClock = new Date('2026-12-10T00:00:00.000Z'); // well after deadline
   const session = createBriefGateSession({
