@@ -371,6 +371,8 @@ async function inspectBrowserFiles(fileList) {
   const files = Array.from(fileList || []);
   if (files.length === 0) return;
 
+  // Reset after copying the live FileList so picking the same path fires change again.
+  el.inputFiles.value = '';
   clearDemoTag();
   const inspectPromise = session.inspectFiles(files);
   void runEvaluation('file_inspect_pending');

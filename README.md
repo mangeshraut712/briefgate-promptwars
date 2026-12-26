@@ -56,6 +56,8 @@ node --test tests/node/*.test.mjs
 python3 -m unittest discover -s tests/python -v
 ```
 
+For a browser check, choose a local `first.txt`, drop `second.txt` onto the file area, then choose the same `first.txt` again. Check the manifest preview after each step. Its file list should show only the latest selection. Canceling the picker should keep that selection intact.
+
 ### 4. Independently Verify an Exported Manifest
 
 Editing any demo field other than the clock restores the live clock. An explicit clock edit keeps a manual override. Session exports record `evaluationClock.mode` as `live_clock`, `manual_override` or `synthetic_override`, with pinned-clock warnings in the findings and manifest. `pinnedIso` retains the clock field as entered; the normalized evaluation instant is `deadline.evaluatedAtUtcIso`. `isSyntheticDemo` records whether demo mode was active at evaluation time; edited demos can still contain synthetic files.
