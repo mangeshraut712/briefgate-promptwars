@@ -83,6 +83,7 @@ Pass `--json` for machine-readable output. The verifier exits `0` only when all 
 - [`src/core/manifest.mjs`](src/core/manifest.mjs): Builds `briefgate.manifest.v1` JSON containing metadata, digests, and findings with zero file bytes.
 - [`src/core/demo.mjs`](src/core/demo.mjs): Labeled synthetic demo scenarios using fictional `example.org` data.
 - [`src/core/session.mjs`](src/core/session.mjs): Version-guarded session state, live-clock refresh, explicit clock override preservation, and fresh manifest re-evaluation before export.
+- [`src/ui/export-feedback.mjs`](src/ui/export-feedback.mjs): Keeps copy and download announcements tied to the current inputs. Editing the form clears the confirmation. Copy again to include those edits.
 - [`src/ui/app.mjs`](src/ui/app.mjs): Thin DOM controller connecting inputs, File API, WebCrypto, live-clock timers/visibility updates, and JSON download/copy.
 - [`tools/verify_manifest.py`](tools/verify_manifest.py): Read-only Python CLI that verifies supplied files against manifest digests without trusting paths inside the manifest.
 - [`tools/serve.py`](tools/serve.py): Standard-library static HTTP server bound strictly to `127.0.0.1:3046` with `.mjs` MIME mapping.
