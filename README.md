@@ -46,6 +46,8 @@ In the web UI, click the **`SYNTHETIC DEMO`** step buttons in order:
 
 If a text file was flagged because **Sniff %PDF-** was enabled, uncheck it for that filename. BriefGate rechecks the inspected file against the current size limit and digest requirement without asking you to reload it.
 
+To check the rules editor with a keyboard, add a rule, rename the middle rule, then remove it and add another. The Remove button should announce the edited filename. The new rule should have a unique filename and receive focus. Removing the final remaining rule should return focus to the add button.
+
 ### 3. Run All Automated Tests
 
 ```bash

@@ -70,6 +70,11 @@ function renderDemoButtons() {
   }
 }
 
+function focusRule(index) {
+  const target = document.getElementById(`rule-name-${index}`);
+  (target ?? el.btnAddRule).focus();
+}
+
 function renderRulesEditor() {
   el.rulesList.replaceChildren();
   if (state.rules.length === 0) {
@@ -97,6 +102,7 @@ function renderRulesEditor() {
     nameInput.value = rule.expectedName;
     nameInput.addEventListener('input', () => {
       rule.expectedName = nameInput.value;
+      updateRemoveLabel();
       session.bumpInspectionVersion();
       clearDemoTag();
       void runEvaluation('rule_edit');
@@ -135,12 +141,17 @@ function renderRulesEditor() {
 
     const removeBtn = createElement('button', 'btn btn-danger-ghost btn-sm', 'Remove');
     removeBtn.type = 'button';
-    removeBtn.setAttribute('aria-label', `Remove rule ${rule.expectedName}`);
+    function updateRemoveLabel() {
+      const label = rule.expectedName.trim() || `#${index + 1}`;
+      removeBtn.setAttribute('aria-label', `Remove rule ${label}`);
+    }
+    updateRemoveLabel();
     removeBtn.addEventListener('click', () => {
       state.rules.splice(index, 1);
       session.bumpInspectionVersion();
       clearDemoTag();
       renderRulesEditor();
+      focusRule(Math.min(index, state.rules.length - 1));
       void runEvaluation('rule_remove');
     });
 
@@ -462,9 +473,12 @@ function bindEvents() {
   el.btnResetBlank.addEventListener('click', resetToBlank);
 
   el.btnAddRule.addEventListener('click', () => {
+    const names = new Set(state.rules.map((rule) => rule.expectedName));
+    let number = state.rules.length + 1;
+    while (names.has(`artifact-${number}.txt`)) number += 1;
     state.rules.push({
       id: `rule-${Date.now()}`,
-      expectedName: `artifact-${state.rules.length + 1}.txt`,
+      expectedName: `artifact-${number}.txt`,
       requirePdf: false,
       maxBytes: 1024 * 1024,
       required: true,
@@ -472,6 +486,7 @@ function bindEvents() {
     session.bumpInspectionVersion();
     clearDemoTag();
     renderRulesEditor();
+    focusRule(state.rules.length - 1);
     void runEvaluation('rule_add');
   });
 
