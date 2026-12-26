@@ -113,19 +113,24 @@ test('a delayed pre-cutoff export cannot overwrite a newer closed clock check', 
   assert.equal(session.state.latestEvaluation.readiness.code, READINESS_CODES.BLOCKED);
 });
 
-test('a live export that crosses the cutoff without a tick is discarded', async () => {
-  let clock = '2026-12-08T12:59:59Z';
+test('a live export crossing the cutoff also clears an earlier ready preview', async () => {
+  let clock = '2026-12-08T12:59:58Z';
   let release;
   const session = createBriefGateSession({
     nowProvider: () => clock,
     evaluateFn: async (input) => {
-      await new Promise((resolve) => { release = resolve; });
+      if (input.nowIso === '2026-12-08T12:59:59Z') {
+        await new Promise((resolve) => { release = resolve; });
+      }
       const { evaluateReadiness } = await import('../../src/core/evaluate.mjs');
       return evaluateReadiness(input);
     },
   });
   makeReadyState(session);
 
+  const before = await session.evaluateNow();
+  assert.equal(before.manifest.readiness.readyForHumanReview, true);
+  clock = '2026-12-08T12:59:59Z';
   const pending = session.exportFreshManifest();
   clock = '2026-12-08T13:00:00Z';
   release();
@@ -134,6 +139,34 @@ test('a live export that crosses the cutoff without a tick is discarded', async 
   assert.equal(outdated.ok, false);
   assert.equal(outdated.manifestJson, null);
   assert.equal(session.state.latestEvaluation, null);
+  assert.equal(session.state.latestManifest, null);
+  assert.equal(session.state.latestManifestJson, '');
+});
+
+test('a stale live export preserves a newer pinned preview', async () => {
+  let clock = '2026-12-08T12:59:59Z';
+  let release;
+  const session = createBriefGateSession({
+    nowProvider: () => clock,
+    evaluateFn: async (input) => {
+      if (input.nowIso === '2026-12-08T12:59:59Z') {
+        await new Promise((resolve) => { release = resolve; });
+      }
+      const { evaluateReadiness } = await import('../../src/core/evaluate.mjs');
+      return evaluateReadiness(input);
+    },
+  });
+  makeReadyState(session);
+
+  const pending = session.exportFreshManifest();
+  clock = '2026-12-08T13:00:00Z';
+  session.applyPatch({ nowOverrideIso: '2026-12-08T12:00:00Z' });
+  const pinned = await session.evaluateNow();
+  release();
+  assert.equal((await pending).stale, true);
+  assert.equal(session.state.latestManifest, pinned.manifest);
+  assert.equal(pinned.manifest.evaluationClock.mode, 'manual_override');
+  assert.equal(pinned.manifest.readiness.readyForHumanReview, true);
 });
 
 test('export rechecks the cutoff after the manifest is built', async () => {

@@ -103,8 +103,22 @@ export function createBriefGateSession({
   function liveCutoffChanged(evaluation, effectiveNow, nowIso) {
     const { deadline } = evaluation;
     if (effectiveNow.hasOverride || !deadline.ok) return false;
-    const current = compareDeadline(deadline.parsedDeadline.raw, nowIso ?? currentNowIso());
+    const current = compareDeadline(deadline.parsedDeadline.raw, nowIso);
     return !current.ok || current.isOpen !== deadline.isOpen;
+  }
+
+  function discardStalePreview(nowIso, discardedManifest = null) {
+    const cached = state.latestManifest;
+    if (!cached) return;
+    if (cached !== discardedManifest) {
+      // A different preview is stale only if its own live cutoff has closed.
+      if (cached.evaluationClock.mode !== 'live_clock' || cached.deadline.status !== 'open') return;
+      const current = compareDeadline(cached.deadline.raw, nowIso);
+      if (current.ok && current.isOpen) return;
+    }
+    state.latestEvaluation = null;
+    state.latestManifest = null;
+    state.latestManifestJson = '';
   }
 
   function applyPatch(patch = {}, { bumpInspection = false } = {}) {
@@ -261,6 +275,7 @@ export function createBriefGateSession({
       newerCheck ||
       liveCutoffChanged(evaluation, effectiveNow, generatedAtIso)
     ) {
+      discardStalePreview(generatedAtIso);
       return {
         stale: true,
         pending: state.inspectionPending,
@@ -363,16 +378,12 @@ export function createBriefGateSession({
 
     const exportVersion = state.evaluationVersion;
     const result = await evaluateNow({ trigger: 'export' });
+    const checkedAtIso = currentNowIso();
     const stale =
       result.stale ||
       exportVersion !== state.evaluationVersion ||
-      liveCutoffChanged(result.evaluation, result.effectiveNow);
-    if (stale && result.manifest && state.latestManifest === result.manifest) {
-      // Discard only this export's cached preview, never a newer clock check.
-      state.latestEvaluation = null;
-      state.latestManifest = null;
-      state.latestManifestJson = '';
-    }
+      liveCutoffChanged(result.evaluation, result.effectiveNow, checkedAtIso);
+    if (stale) discardStalePreview(checkedAtIso, result.manifest);
     if (stale || state.inspectionPending || result.pending) {
       return {
         ok: false,
